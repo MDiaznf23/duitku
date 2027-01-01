@@ -1,123 +1,143 @@
 # DuitKu
 
-Aplikasi manajemen keuangan harian untuk Android, dirancang untuk yang tidak mau pusing mencatat pengeluaran setiap saat.
+[Bahasa Indonesia](README.id.md) | **English**
 
-Atur pos kebutuhan harian, lalu cukup centang kalau sudah dipakai. Aplikasi menghitung sendiri sisa saldo, jatah harian, dan apakah uangmu cukup sampai gajian berikutnya. Semua data tersimpan di perangkat, tanpa server dan tanpa internet.
+A daily money-management app for Android, built for people who don't want to fuss over logging every expense.
 
-## Mode
+Set up your spending items, then just tick them off when they're paid. The app works out your remaining balance, your daily allowance, and whether your money will last until the next payday. All data stays on your device: no server, no internet.
 
-Ada dua mode yang bisa diganti kapan saja di tab Pengaturan. Masing-masing punya saldo dan riwayat sendiri.
+## Modes
 
-- **Pengangguran** — satu saldo, pos harian, dan hitungan "tahan berapa hari" dari saldo yang ada.
-- **Bekerja** — ada gaji, periode gaji, tabungan, dan beberapa kantong (Tunai, m-Banking, e-Wallet, dst).
+There are two modes, switchable at any time in the Settings tab. Each has its own balance and history.
 
-## Fitur
+- **Unemployed** — one balance, daily items, and a "how many days will this last" estimate based on what you have.
+- **Employed** — salary, pay period, savings, and multiple wallets (Cash, m-Banking, e-Wallet, etc.).
 
-### Bahasa
-- Tampilan tersedia dalam **Bahasa Indonesia** dan **English**, dipilih di Pengaturan → Bahasa / Language. Nama pos dan kantong buatan sendiri tidak ikut diterjemahkan. Kata kunci pembaca notifikasi tetap bahasa Indonesia karena notifikasi bank & e-wallet berbahasa Indonesia.
+## Features
 
-### Pos kebutuhan
-- **Frekuensi fleksibel** — tiap hari (bisa pilih hari tertentu saja), per periode (mis. 2 kali sebulan), selang minggu (mis. tiap 2 minggu di hari Jumat), atau **setiap N hari** (mis. tiap 2 hari, tiap 7 hari) dengan jumlah kali per putaran.
-- **Checklist harian** — centang pos yang sudah dibayar, saldo langsung berkurang. Batal centang mengembalikan saldo.
-- **Pos progres** — untuk pengeluaran yang dicicil atau terjadi berkali-kali (mis. jajan, top up). Tampil sebagai progress bar, tiap kali catat isi jumlah dan keterangan, dan hilang dari Beranda saat jatah terpenuhi.
-  - Progress dihitung per **putaran** sesuai frekuensi pos: tiap hari = hari ini; per periode = sejak gajian terakhir (mode Bekerja) atau awal bulan (mode Pengangguran); selang minggu dan setiap N hari = putaran terakhir. Putaran baru selalu mulai dari 0, meski target putaran sebelumnya belum tercapai.
-  - Kalau diatur "N kali per putaran", setelah satu jatah terpenuhi pos muncul lagi dari 0 sampai N kali tercapai.
-- **Harga berubah-ubah** — untuk pos seperti kuota atau promo. Saat dicentang, kamu diminta mengisi harga yang benar-benar dibayar. Kalau 3 kali terakhir sering di atas jatah, aplikasi mengingatkan untuk menaikkan jatah default.
-- **Pos prioritas** (mode Bekerja) — pos non-prioritas disembunyikan otomatis saat saldo tidak cukup.
+### Language
+- The interface is available in **Bahasa Indonesia** and **English**, chosen in Settings → Bahasa / Language. Names of your own items and wallets are not translated. Notification-reader keywords stay in Indonesian because bank and e-wallet notifications are in Indonesian.
 
-### Catat pengeluaran lebih cepat
-- **Pos otomatis** — di dialog "- Pengeluaran" ada pilihan pos berupa chip. Pos dipilihkan otomatis dari catatan: catatan yang pernah kamu masukkan ke sebuah pos dikenali lagi (mis. "Bakso D Munjul" → Jajan), atau catatan yang menyebut nama pos ("Bensin", "Jajan Hino"). Tetap bisa diganti sebelum disimpan. Pos yang jatahnya habis tetap menerima pengeluaran supaya kelihatan melebihi jatah.
-- **Tombol cepat** — catatan yang dipakai minimal 3 kali dalam 60 hari terakhir muncul sebagai chip "Sering dicatat" (mis. "Parkir · 2.000"). Ketuk untuk mengisi jumlah, catatan, pos, dan kantong sekaligus; yang jarang (setahun sekali dsb) tidak muncul.
-- **Pengingat harian** — Pengaturan → Pengingat & Riwayat. Notifikasi di jam pilihanmu untuk mencatat pengeluaran tunai dan belanja yang tidak ada notifikasinya (mis. ShopeePay saat belanja di Shopee).
-- **Rapikan riwayat lama** — Pengaturan → Pengingat & Riwayat. Menautkan transaksi lama tanpa pos ke posnya berdasarkan catatan; semua bisa dicek dan dihapus centangnya dulu. Saldo tidak berubah.
+### Spending items
+- **Flexible frequency** — every day (optionally on certain weekdays only), per pay period (e.g. twice a month), every few weeks (e.g. every 2 weeks on Friday), or **every N days** (e.g. every 2 days, every 7 days) with a number of times per round.
+- **Daily checklist** — tick an item once it's paid and the balance drops right away. Unticking restores the balance.
+- **Progress items** — for spending that happens in bits or many times (e.g. snacks, top-ups). Shown as a progress bar; each entry records an amount and a note, and the item disappears from Home once its budget is reached.
+  - Progress is counted per **round** according to the item's frequency: daily = today; per period = since the last payday (Employed) or the start of the month (Unemployed); every few weeks and every N days = the latest round. A new round always starts from 0, even if the previous target wasn't reached.
+  - With "N times per round", once one budget is filled the item shows up again from 0 until N times are reached.
+- **Variable price** — for items like mobile data or promos. When ticked, you enter the price you actually paid. If the last 3 are often above budget, the app suggests raising the default.
+- **Priority items** (Employed) — non-priority items are hidden automatically when the balance runs short.
 
-### Kantong (mode Bekerja)
-- **Banyak kantong** — buat kantong sesuai kebutuhan, masing-masing dengan jenis (Tunai, m-Banking, e-Wallet, Lainnya). Kantong bisa ditambah, diedit, dan dihapus di Pengaturan.
-- **Kantong tabungan** — kantong yang ditandai tabungan tidak dihitung sebagai saldo yang bisa dipakai sehari-hari. Minimal harus ada satu kantong biasa dan satu kantong tabungan.
-- **Ingat kantong terakhir** — kantong yang terakhir kamu pilih langsung jadi pilihan awal di dialog berikutnya, jadi tidak perlu ganti dari Tunai terus. Berlaku untuk pengeluaran, pemasukan, input gaji, ke tabungan, ambil tabungan, pos progres, dan pos harga berubah-ubah. Dialog Pindah Kantong mengingat pasangan Dari dan Ke sendiri. Pilihan tersimpan di `data.json`, jadi tetap diingat setelah aplikasi ditutup.
-- **Pindah kantong** — pindahkan uang antar kantong, termasuk ke atau dari tabungan.
-- **Set saldo manual** — koreksi saldo satu kantong. Selisihnya dicatat sebagai penyesuaian di riwayat.
+### Faster expense logging
+- **Auto item** — the "- Expense" dialog offers items as chips. The item is picked from your note: notes you've filed under an item before are recognised again (e.g. "Bakso D Munjul" → Snacks), as are notes that mention an item's name ("Fuel", "Snacks at work"). You can still change it before saving. Items whose budget is used up still accept expenses, so you can see when you've gone over.
+- **Quick chips** — notes used at least 3 times in the last 60 days appear as "Frequent" chips (e.g. "Parking · 2,000"). Tap one to fill in the amount, note, item, and wallet at once; rare ones (once a year, etc.) don't appear.
+- **Daily reminder** — Settings → Reminder & History. A notification at your chosen time to log cash spending and purchases that send no notification (e.g. ShopeePay when shopping on Shopee).
+- **Tidy up old history** — Settings → Reminder & History. Links old entries without an item to the right item based on their notes; you can review and untick everything first. Balances don't change.
 
-### Gaji dan periode
-- **Input gaji** — pilih kantong tujuan. Persentase tabungan otomatis dipotong dan dipindah ke kantong tabungan, dengan info tabungan dan sisa yang bisa dipakai tampil langsung saat mengetik.
-- **Pengaturan gaji** — atur nominal gaji, panjang periode (hari), dan persentase tabungan.
-- **Periode gaji** — progress bar hari ke-berapa dalam periode, dan hitung mundur ke gajian berikutnya.
-- **Pemasukan tambahan** — catat uang masuk di luar gaji.
+### Wallets (Employed)
+- **Multiple wallets** — create as many as you need, each with a type (Cash, m-Banking, e-Wallet, Other). Add, edit, and delete them in Settings.
+- **Savings wallet** — wallets marked as savings don't count toward day-to-day spendable money. You need at least one regular wallet and one savings wallet.
+- **Remembers your last wallet** — the wallet you picked last becomes the default in the next dialog, so you don't keep switching away from Cash. Applies to expenses, income, salary, to/from savings, progress items, and variable-price items. The Transfer dialog remembers its own From/To pair. The choice is saved in `data.json`, so it survives closing the app.
+- **Transfer between wallets** — move money between wallets, including to or from savings, with a ⇅ swap button.
+- **Set balance manually** — correct a wallet's balance. The difference is logged as an adjustment in history.
 
-### Peringatan dan perhitungan otomatis
-- **Rekap kebutuhan** — estimasi kebutuhan prioritas dan non-prioritas sampai gajian, dibandingkan dengan saldo, lengkap dengan uang bebas per hari.
-- **Peringatan operasional melebihi gaji** — muncul saat menambah atau mengedit pos kalau total operasional per periode lebih besar dari gaji yang bisa dipakai.
-- **Cek saldo otomatis** — setelah transaksi, aplikasi memberi tahu kalau saldo terbatas (pos non-prioritas disembunyikan), kritis, atau perlu talangan.
-- **Talangan dari tabungan** — kalau saldo tidak cukup untuk pos prioritas tapi tabungan cukup, kekurangannya diambil dari tabungan dan dicatat di riwayat. Nominalnya dibulatkan ke atas ke kelipatan Rp50.000 atau Rp100.000 seperti tarik tunai di ATM (atau persis sebesar kekurangan, bisa dipilih). Kalau tabungan tidak cukup untuk kelipatan berikutnya, diambil sebanyak yang ada. Bisa dimatikan di Pengaturan → Talangan dari Tabungan; kalau mati, kamu hanya diberi peringatan dan saran nominal.
+### Salary and pay period
+- **Salary input** — choose the destination wallet. The savings percentage is deducted and moved to the savings wallet automatically, with the savings amount and the spendable remainder shown live as you type.
+- **Salary settings** — set the salary amount, period length (days), and savings percentage.
+- **Pay period** — a progress bar for the day of the period, and a countdown to the next payday.
+- **Extra income** — log money that comes in outside your salary.
 
-### Riwayat
-- **Rekap harian** — transaksi dikelompokkan per tanggal dengan total masuk dan keluar, plus grafik batang harian.
-- **Filter periode gaji** — lihat semua waktu atau satu periode gaji saja (mode Bekerja).
-- **Label kantong** — tiap transaksi menampilkan kantong asal dan tujuan kalau kamu punya lebih dari satu kantong.
-- **Hapus transaksi** — geser baris ke kiri. Saldo, centang checklist, dan catatan tren harga dikembalikan seperti sebelum transaksi itu. Menghapus gaji ikut menghapus potongan tabungannya. Entri penyesuaian saldo dan entri pembukuan otomatis tidak bisa dihapus sendiri.
-- Perpindahan antar kantong dan penyesuaian saldo tidak dihitung sebagai pemasukan atau pengeluaran di rekap.
-- **Tampilan Kalender** — tab Riwayat punya tiga tampilan: Daftar, Kalender, dan Ringkasan. Di Kalender, tiap tanggal menampilkan total keluar (merah) dan masuk (hijau) secara singkat (mis. -25rb, +1,2jt). Ketuk tanggal untuk melihat transaksinya di bawah kalender; baris tetap bisa digeser untuk dihapus. Tombol ‹ › pindah bulan dalam rentang yang sedang dipilih, dan filter yang aktif ikut berlaku.
-- **Ringkasan yang bisa diketuk** — di tampilan Ringkasan, tiap baris "Pengeluaran per kantong" dan "Pengeluaran per pos" bisa diketuk. Kantong menampilkan rincian per pos; pos menampilkan rincian per kantong; keduanya diurutkan dari terbesar, ditambah semua transaksinya dari yang terbesar. Ketuk satu pos di dalam kantong untuk melihat transaksi pos itu di kantong itu saja. Baris "Lainnya" membuka daftar sisanya.
+### Warnings and automatic calculations
+- **Needs summary** — estimated priority and non-priority needs until payday, compared with your balance, plus free money per day.
+- **Spending exceeds salary warning** — shown when adding or editing an item if total spending per period is more than your spendable salary.
+- **Automatic balance check** — after each transaction, the app tells you if the balance is limited (non-priority items hidden), critical, or needs a top-up from savings.
+- **Top-up from savings** — if the balance can't cover priority items but savings can, the shortfall is taken from savings and logged. The amount is rounded up to a multiple of Rp50,000 or Rp100,000 like an ATM withdrawal (or the exact shortfall, your choice). If savings can't cover the next multiple, whatever is there is taken. Can be turned off in Settings → Top-up from Savings; when off, you only get a warning and a suggested amount.
 
-### Backup dan reset
-- **Export dan Import** — simpan seluruh data ke file `.json` lewat dialog Save As, dan muat kembali di perangkat lain. Import menimpa data yang sedang aktif dan menolak file yang bukan data DuitKu.
-- **Reset** — reset hari ini, reset saldo, reset riwayat, atau reset total. Semuanya meminta konfirmasi.
-- **Migrasi otomatis** — file data dari versi lama dibuka dan dimigrasikan tanpa kehilangan data (skema sekarang versi 3).
+### History
+- **Daily recap** — transactions grouped by date with total in and out, plus a daily bar chart.
+- **Pay-period filter** — view all time or a single pay period (Employed).
+- **Wallet labels** — each transaction shows its source and destination wallet when you have more than one.
+- **Delete a transaction** — swipe the row left. Balances, checklist ticks, and price-trend records are restored to how they were. Deleting a salary also deletes its savings deduction. Balance adjustments and automatic bookkeeping entries can't be deleted on their own.
+- Transfers between wallets and balance adjustments don't count as income or expense in the recap.
+- **Calendar view** — the History tab has three views: List, Calendar, and Summary. In Calendar, each date shows total out (red) and in (green) in short form (e.g. -25k, +1.2m). Tap a date to see its transactions below the calendar; rows can still be swiped to delete. The ‹ › buttons change month within the selected range, and active filters still apply.
+- **Tappable summary** — in Summary, each row under "Spending per wallet" and "Spending per item" can be tapped. A wallet shows its breakdown per item; an item shows its breakdown per wallet; both are sorted largest first, followed by all transactions from largest. Tap an item inside a wallet to see only that item's transactions in that wallet. The "Other" row opens the rest.
 
-### Baca notifikasi pembayaran (latar belakang)
-- Ditangani layanan native Kotlin (`DuitkuNotifListener`), bukan plugin. Notifikasi bernominal disimpan ke antrean file `notif_queue.jsonl`, jadi **tidak hilang walau app ditutup atau dimatikan sistem**. Begitu app dibuka, antrean dipindah ke "Menunggu konfirmasi".
-- `KeepAliveService` menampilkan notifikasi tetap (seperti VPN) supaya proses tidak dibunuh, mengecek pendengar tiap 15 menit, dan menyambung ulang bila putus.
-- `BootReceiver` menyalakan layanan lagi setelah HP restart atau app di-update.
-- Di Pengaturan ada panel "Agar tetap jalan di latar belakang" dengan status dan tombol pintas ke penghemat baterai, Autostart (Xiaomi/Redmi), dan Info aplikasi.
+### Backup and reset
+- **Export and Import** — save all data to a `.json` file via a Save As dialog, and load it on another device. Import replaces the active data and rejects files that aren't DuitKu data.
+- **Reset** — reset today, reset balances, reset history, or reset everything. All of them ask for confirmation.
+- **Automatic migration** — data files from older versions are opened and migrated without losing data (current schema is version 3).
 
-## Struktur
+### Reading payment notifications (in the background)
+- Handled by a native Kotlin service (`DuitkuNotifListener`), not a plugin. Notifications with an amount are saved to a file queue, `notif_queue.jsonl`, so they **aren't lost even if the app is closed or killed by the system**. When the app opens, the queue moves into "Awaiting confirmation".
+- `KeepAliveService` shows a persistent notification (like a VPN app) so the process isn't killed, checks the listener every 15 minutes, and reconnects it if it drops.
+- `BootReceiver` starts the service again after the phone restarts or the app is updated.
+- Settings has a "Keep running in the background" panel with status and shortcuts to battery optimisation, Autostart (Xiaomi/Redmi), and App info.
+- **Items when confirming notifications** — outgoing transactions from notifications get their item guessed right away (from the note or your history, e.g. "ShopeeFood" → Snacks), shown on each "Awaiting confirmation" row. Tap a row to change the item, wallet, amount, or note. The transaction date follows the date the notification arrived.
+- **Ads filtered out** — promo notifications from registered apps don't land in "Unread".
+
+## Structure
 
 ```
 lib/
-  main.dart          -> shell aplikasi (app bar, bottom nav, simpan data)
-  models.dart        -> struktur data, migrasi skema, baca/tulis data.json
-  logic.dart         -> semua logika bisnis (transaksi, periode, rekap, peringatan)
-  dialogs.dart       -> dialog jumlah, gaji, pindah kantong, form kantong, form pos
-  import_export.dart -> export dan import file data.json
-  theme.dart         -> palet warna dan tema (dark secara default)
+  main.dart          -> app shell (app bar, bottom nav, saving data)
+  models.dart        -> data structures, schema migration, read/write data.json
+  logic.dart         -> all business logic (transactions, periods, recaps, warnings)
+  dialogs.dart       -> amount, salary, transfer, wallet form, item form dialogs
+  i18n.dart          -> Indonesian / English text
+  import_export.dart -> export and import data.json
+  notif_parser.dart  -> recognises amounts and transaction types in notifications
+  notif_service.dart -> bridge to the native notification service, confirm queue
+  theme.dart         -> colour palette and theme (dark by default)
   widgets/
-    common.dart      -> stat card, baris pos, baris riwayat, rekap, grafik, dll
+    common.dart      -> stat cards, item rows, history rows, recap, charts, etc.
   screens/
-    beranda_tab.dart     -> statistik, checklist harian, tombol aksi
-    alokasi_tab.dart     -> kelola pos (tambah, edit, hapus)
-    riwayat_tab.dart     -> riwayat per hari, filter periode, grafik
-    pengaturan_tab.dart  -> mode, gaji, kantong, backup, reset
+    beranda_tab.dart     -> stats, daily checklist, action buttons
+    alokasi_tab.dart     -> manage items (add, edit, delete)
+    riwayat_tab.dart     -> history list, calendar, summary
+    pengaturan_tab.dart  -> mode, salary, wallets, language, backup, reset
+    notif_settings.dart  -> notification reader settings and diagnostics
+    pending_sheet.dart   -> "Awaiting confirmation" list
+    relink_sheet.dart    -> tidy up old history
+android/app/src/main/kotlin/com/example/duitku/
+  DuitkuNotifListener.kt, KeepAliveService.kt, BootReceiver.kt,
+  NotifQueue.kt, DailyReminder.kt, MainActivity.kt
 ```
 
-## Cara menjalankan
+## Running
 
-1. Install Flutter SDK: https://docs.flutter.dev/get-started/install
-2. Buka folder project, lalu generate folder platform:
-
-   ```bash
-   flutter create .
-   ```
-
-3. Siapkan ikon aplikasi di `assets/icon.png` (dipakai oleh `flutter_launcher_icons`, lihat `pubspec.yaml`), lalu install dependency:
+1. Install the Flutter SDK: https://docs.flutter.dev/get-started/install
+2. Open the project folder and fetch dependencies:
 
    ```bash
    flutter pub get
    ```
 
-4. Colokkan HP Android (aktifkan USB debugging) atau jalankan emulator, lalu:
+3. Prepare the app icon at `assets/icon.png` (used by `flutter_launcher_icons`, see `pubspec.yaml`).
+4. Connect an Android phone (with USB debugging on) or start an emulator, then:
 
    ```bash
    flutter run
    ```
 
-5. Untuk build APK:
+5. To build the APK:
 
    ```bash
-   flutter build apk --release
+   flutter build apk --release --split-per-abi
    ```
 
-   APK hasil build ada di `build/app/outputs/flutter-apk/app-release.apk`.
+   The APKs are in `build/app/outputs/flutter-apk/`. Most phones use `app-arm64-v8a-release.apk`.
 
-## Penyimpanan data
+## Data storage
 
-Data disimpan lokal di `data.json` pada folder dokumen aplikasi. Tidak ada koneksi ke server atau internet sama sekali. Gunakan Export di tab Pengaturan untuk membuat cadangan atau memindahkan data ke perangkat lain.
+Data is stored locally in `data.json` in the app's documents folder. There is no connection to any server or the internet at all. Use Export in the Settings tab to make a backup or move your data to another device.
+
+## Support this project
+
+DuitKu is free and open source. If it helps you manage your money, you can buy the developer a coffee ☕
+
+[![PayPal](https://img.shields.io/badge/PayPal-mdiaznf23-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/mdiaznf23)
+[![Trakteer](https://img.shields.io/badge/Trakteer-mdiaznf23-BE1E2D?style=for-the-badge)](https://trakteer.id/mdiaznf23)
+
+- **PayPal** — for supporters outside Indonesia.
+- **Trakteer** — for supporters in Indonesia (QRIS, e-wallets, bank transfer).
+
+Other kinds of support mean a lot too: star ⭐ this repo, report bugs in [Issues](https://github.com/MDiaznf23/Duitku/issues), or send a pull request.
