@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../logic.dart';
 import '../theme.dart';
+import '../i18n.dart';
 
 class SectionTitle extends StatelessWidget {
   final String text;
@@ -104,16 +105,27 @@ class AllocRowTile extends StatelessWidget {
   final AllocItem item;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
-  const AllocRowTile({super.key, required this.item, required this.onEdit, required this.onDelete});
+
+  /// Rentang untuk menghitung total alokasi pos ini (null = tidak ditampilkan).
+  final AllocPeriod? period;
+  const AllocRowTile({
+    super.key,
+    required this.item,
+    required this.onEdit,
+    required this.onDelete,
+    this.period,
+  });
 
   String get _freqLabel {
     switch (item.freq) {
       case 'period':
-        return '${item.freqCount}x / periode';
+        return tr('${item.freqCount}x / periode', '${item.freqCount}x / period');
       case 'biweekly':
-        return 'tiap ${item.biweeklyWeeks} minggu';
+        return tr('tiap ${item.biweeklyWeeks} minggu', 'every ${item.biweeklyWeeks} weeks');
+      case 'interval':
+        return tr('${item.freqCount}x / ${item.intervalDays} hari', '${item.freqCount}x / ${item.intervalDays} days');
       default:
-        return (item.days == null || item.days!.isEmpty) ? 'tiap hari' : 'hari tertentu';
+        return (item.days == null || item.days!.isEmpty) ? tr('tiap hari', 'every day') : tr('hari tertentu', 'certain days');
     }
   }
 
@@ -136,20 +148,36 @@ class AllocRowTile extends StatelessWidget {
               children: [
                 Text(item.label, style: TextStyle(fontSize: 13, color: context.colors.textMain)),
                 const SizedBox(height: 2),
-                Text('${fmt(item.amount)} • $_freqLabel${item.priority ? " • prioritas" : ""}',
+                Text(tr('${fmt(item.amount)} • $_freqLabel${item.priority ? " • prioritas" : ""}', '${fmt(item.amount)} • $_freqLabel${item.priority ? " • priority" : ""}'),
                     style: TextStyle(fontSize: 11, color: context.colors.textMuted)),
+                if (period != null) ...[
+                  const SizedBox(height: 3),
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                        text: 'Total ${fmt(period!.totalOf(item))} ${period!.suffix}',
+                        style: TextStyle(fontWeight: FontWeight.w600, color: context.colors.accent),
+                      ),
+                      TextSpan(
+                        text: '  (${period!.countOf(item)}×)',
+                        style: TextStyle(color: context.colors.textMuted),
+                      ),
+                    ]),
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                ],
               ],
             ),
           ),
           IconButton(
             icon: Icon(Icons.edit, size: 18, color: context.colors.textMain),
             onPressed: onEdit,
-            tooltip: 'Edit',
+            tooltip: tr('Edit', 'Edit'),
           ),
           IconButton(
             icon: Icon(Icons.delete_outline, size: 18, color: context.colors.red),
             onPressed: onDelete,
-            tooltip: 'Hapus',
+            tooltip: tr('Hapus', 'Delete'),
           ),
         ],
       ),
@@ -160,7 +188,11 @@ class AllocRowTile extends StatelessWidget {
 class HistoryRowTile extends StatelessWidget {
   final HistoryEntry entry;
   final String Function(String? id)? accountLabel;
-  const HistoryRowTile({super.key, required this.entry, this.accountLabel});
+
+  /// true = tampil rata tanpa kotak (hanya garis tipis di bawah) dan tanpa
+  /// tanggal, untuk daftar yang sudah dikelompokkan per hari.
+  final bool flat;
+  const HistoryRowTile({super.key, required this.entry, this.accountLabel, this.flat = false});
 
   @override
   Widget build(BuildContext context) {
@@ -181,17 +213,24 @@ class HistoryRowTile extends StatelessWidget {
     }
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: context.colors.statCard,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: context.colors.border),
-      ),
+      margin: flat ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 3),
+      padding: flat
+          ? const EdgeInsets.symmetric(horizontal: 2, vertical: 10)
+          : const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: flat
+          ? BoxDecoration(
+              border: Border(bottom: BorderSide(color: context.colors.border, width: 0.5)))
+          : BoxDecoration(
+              color: context.colors.statCard,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: context.colors.border),
+            ),
       child: Row(
         children: [
-          Text(entry.date, style: TextStyle(fontSize: 10, color: context.colors.textMuted)),
-          const SizedBox(width: 8),
+          if (!flat) ...[
+            Text(entry.date, style: TextStyle(fontSize: 10, color: context.colors.textMuted)),
+            const SizedBox(width: 8),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,7 +374,7 @@ class RekapKebutuhanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Kebutuhan sampai gajian (${rekap.daysLeft} hari lagi)',
+          Text(tr('Kebutuhan sampai gajian (${rekap.daysLeft} hari lagi)', 'Needs until payday (${rekap.daysLeft} days left)'),
               style: TextStyle(fontSize: 11, color: c.textMuted)),
           const SizedBox(height: 8),
           ClipRRect(
@@ -361,23 +400,23 @@ class RekapKebutuhanCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          _baris(context, 'Wajib (prioritas)', fmt(rekap.prioritas), c.red),
-          _baris(context, 'Bisa direm (non-prioritas)', fmt(rekap.nonPrioritas),
+          _baris(context, tr('Wajib (prioritas)', 'Required (priority)'), fmt(rekap.prioritas), c.red),
+          _baris(context, tr('Bisa direm (non-prioritas)', 'Can be cut (non-priority)'), fmt(rekap.nonPrioritas),
               c.yellow),
           Divider(height: 14, color: c.border),
           _baris(
               context,
-              bebas >= 0 ? 'Bebas dipakai' : 'Kurang',
+              bebas >= 0 ? tr('Bebas dipakai', 'Free to spend') : tr('Kurang', 'Short'),
               fmt(bebas),
               bebas >= 0 ? c.green : c.red,
               tebal: true),
           const SizedBox(height: 4),
           Text(
             bebas >= 0
-                ? 'Sekitar ${fmt(rekap.bebasPerHari)}/hari di luar pos yang sudah diatur.'
+                ? tr('Sekitar ${fmt(rekap.bebasPerHari)}/hari di luar pos yang sudah diatur.', 'About ${fmt(rekap.bebasPerHari)}/day beyond your planned items.')
                 : rekap.cukupPrioritas
-                    ? 'Kalau pos non-prioritas direm total, masih sisa ${fmt(rekap.sisaKalauHematTotal)}.'
-                    : 'Kebutuhan prioritas saja sudah kurang ${fmt(-rekap.sisaKalauHematTotal)}.',
+                    ? tr('Kalau pos non-prioritas direm total, masih sisa ${fmt(rekap.sisaKalauHematTotal)}.', 'If you cut all non-priority items, ${fmt(rekap.sisaKalauHematTotal)} is left.')
+                    : tr('Kebutuhan prioritas saja sudah kurang ${fmt(-rekap.sisaKalauHematTotal)}.', 'Priority needs alone are short by ${fmt(-rekap.sisaKalauHematTotal)}.'),
             style: TextStyle(fontSize: 10, color: c.textMuted),
           ),
         ],
@@ -470,7 +509,7 @@ class AccountRowTile extends StatelessWidget {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        account.isSavings ? 'Tabungan' : (accountTypeLabels[account.type] ?? account.type),
+                        account.isSavings ? tr('Tabungan', 'Savings') : (accountTypeLabels[account.type] ?? account.type),
                         style: TextStyle(
                             fontSize: 9,
                             color: account.isSavings ? c.tertiary : c.textMuted),
@@ -486,17 +525,17 @@ class AccountRowTile extends StatelessWidget {
           ),
           IconButton(
             icon: Icon(Icons.edit_outlined, size: 18, color: c.textMain),
-            tooltip: 'Set saldo',
+            tooltip: tr('Set saldo', 'Set balance'),
             onPressed: onSetBalance,
           ),
           IconButton(
             icon: Icon(Icons.drive_file_rename_outline, size: 18, color: c.textMain),
-            tooltip: 'Ganti nama/jenis',
+            tooltip: tr('Ganti nama/jenis', 'Rename / change type'),
             onPressed: onEdit,
           ),
           IconButton(
             icon: Icon(Icons.delete_outline, size: 18, color: c.red),
-            tooltip: 'Hapus',
+            tooltip: tr('Hapus', 'Delete'),
             onPressed: onDelete,
           ),
         ],
@@ -512,11 +551,15 @@ class HistorySummaryCard extends StatelessWidget {
   final String title;
   final double income;
   final double expense;
+
+  /// true = hanya tiga angka, tanpa kotak dan tanpa judul.
+  final bool flat;
   const HistorySummaryCard({
     super.key,
     required this.title,
     required this.income,
     required this.expense,
+    this.flat = false,
   });
 
   Widget _stat(BuildContext context, String label, double v, Color color) => Expanded(
@@ -537,6 +580,18 @@ class HistorySummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final net = income - expense;
+    if (flat) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(2, 14, 2, 10),
+        child: Row(
+          children: [
+            _stat(context, tr('Pemasukan', 'Income'), income, c.green),
+            _stat(context, tr('Pengeluaran', 'Expense'), expense, c.red),
+            _stat(context, tr('Selisih', 'Net'), net, net >= 0 ? c.green : c.red),
+          ],
+        ),
+      );
+    }
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -552,9 +607,9 @@ class HistorySummaryCard extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              _stat(context, 'Pemasukan', income, c.green),
-              _stat(context, 'Pengeluaran', expense, c.red),
-              _stat(context, 'Selisih', net, net >= 0 ? c.green : c.red),
+              _stat(context, tr('Pemasukan', 'Income'), income, c.green),
+              _stat(context, tr('Pengeluaran', 'Expense'), expense, c.red),
+              _stat(context, tr('Selisih', 'Net'), net, net >= 0 ? c.green : c.red),
             ],
           ),
         ],
@@ -568,7 +623,10 @@ class HistorySummaryCard extends StatelessWidget {
 /// ─────────────────────────────────────────────────────────────
 class DailyBarChart extends StatelessWidget {
   final List<DayGroup> days; // urut TERLAMA -> TERBARU
-  const DailyBarChart({super.key, required this.days});
+
+  /// true = tanpa kotak pembungkus.
+  final bool flat;
+  const DailyBarChart({super.key, required this.days, this.flat = false});
 
   Widget _legendDot(BuildContext context, Color color, String label) => Row(
         mainAxisSize: MainAxisSize.min,
@@ -583,13 +641,18 @@ class DailyBarChart extends StatelessWidget {
         ],
       );
 
+  static const int maxDays = 45;
+
   @override
   Widget build(BuildContext context) {
     if (days.isEmpty) return const SizedBox.shrink();
     final c = context.colors;
+    // Grafik hanya menggambar hari-hari terbaru; ribuan batang sekaligus berat.
+    final truncated = days.length > maxDays;
+    final shown = truncated ? days.sublist(days.length - maxDays) : days;
 
     double maxVal = 0;
-    for (final d in days) {
+    for (final d in shown) {
       if (d.income > maxVal) maxVal = d.income;
       if (d.expense > maxVal) maxVal = d.expense;
     }
@@ -597,21 +660,28 @@ class DailyBarChart extends StatelessWidget {
     double h(double v) => maxVal > 0 ? (v / maxVal) * barMaxHeight : 0;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.border),
-      ),
+      margin: EdgeInsets.only(bottom: flat ? 4 : 8),
+      padding: flat ? const EdgeInsets.symmetric(horizontal: 2, vertical: 6) : const EdgeInsets.all(10),
+      decoration: flat
+          ? null
+          : BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: c.border),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              _legendDot(context, c.green, 'Masuk'),
+              _legendDot(context, c.green, tr('Masuk', 'In')),
               const SizedBox(width: 12),
-              _legendDot(context, c.red, 'Keluar'),
+              _legendDot(context, c.red, tr('Keluar', 'Out')),
+              if (truncated) ...[
+                const Spacer(),
+                Text(tr('$maxDays hari terakhir', 'Last $maxDays days'),
+                    style: TextStyle(fontSize: 10, color: c.textMuted)),
+              ],
             ],
           ),
           const SizedBox(height: 8),
@@ -622,7 +692,7 @@ class DailyBarChart extends StatelessWidget {
               reverse: true, // langsung tergulir ke hari paling baru
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
-                children: days.map((d) {
+                children: shown.map((d) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: Column(
@@ -630,7 +700,7 @@ class DailyBarChart extends StatelessWidget {
                       children: [
                         Tooltip(
                           message:
-                              '${fmtTanggalPendek(d.date)}\nMasuk: ${fmt(d.income)}\nKeluar: ${fmt(d.expense)}',
+                              tr('${fmtTanggalPendek(d.date)}\nMasuk: ${fmt(d.income)}\nKeluar: ${fmt(d.expense)}', '${fmtTanggalPendek(d.date)}\nIn: ${fmt(d.income)}\nOut: ${fmt(d.expense)}'),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             mainAxisSize: MainAxisSize.min,

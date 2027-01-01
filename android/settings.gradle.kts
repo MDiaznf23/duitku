@@ -12,6 +12,8 @@ pluginManagement {
 
     repositories {
         google()
+        // Mirror Maven Central di Asia (lebih cepat dari Indonesia)
+        maven("https://maven.aliyun.com/repository/central")
         mavenCentral()
         gradlePluginPortal()
     }
@@ -19,7 +21,7 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "9.0.1" apply false
+    id("com.android.application") version "9.1.1" apply false
     id("org.jetbrains.kotlin.android") version "2.3.20" apply false
 }
 

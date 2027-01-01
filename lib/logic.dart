@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:intl/intl.dart';
+import 'i18n.dart';
 import 'models.dart';
 
 /// ─────────────────────────────────────────────────────────────
@@ -124,9 +125,9 @@ void addSalary(AppData data, double amount, {String? accountId}) {
   final potongan = amount * d.savingsPercent / 100;
   d.salary = amount;
   d.lastSalaryDate = todayStr();
-  addIncome(data, amount: amount, note: 'Gaji masuk', kind: 'salary', accountId: accountId);
+  addIncome(data, amount: amount, note: tr('Gaji masuk', 'Salary received'), kind: 'salary', accountId: accountId);
   if (potongan > 0) {
-    transferToSavings(data, amount: potongan, note: 'Potongan tabungan', fromAccountId: accountId);
+    transferToSavings(data, amount: potongan, note: tr('Potongan tabungan', 'Savings deduction'), fromAccountId: accountId);
   }
 }
 
@@ -135,15 +136,16 @@ HistoryEntry transferBetweenAccounts(
   required String fromAccountId,
   required String toAccountId,
   required double amount,
-  String note = 'Pindah kantong',
+  String? note,
+  String? date,
 }) {
   final d = data.employed;
   final from = _resolveAccount(d, fromAccountId);
   final to = _resolveAccount(d, toAccountId);
   final e = HistoryEntry(
-    date: todayStr(),
+    date: date ?? todayStr(),
     type: 'expense',
-    note: note,
+    note: note ?? tr('Pindah kantong', 'Wallet transfer'),
     amount: amount,
     kind: 'transfer',
     accountId: from.id,
@@ -159,7 +161,7 @@ HistoryEntry transferBetweenAccounts(
 HistoryEntry transferToSavings(
   AppData data, {
   required double amount,
-  String note = 'Pindah ke tabungan',
+  String? note,
   String? fromAccountId,
   String? toSavingsAccountId,
 }) {
@@ -169,7 +171,7 @@ HistoryEntry transferToSavings(
   final e = HistoryEntry(
     date: todayStr(),
     type: 'expense',
-    note: note,
+    note: note ?? tr('Pindah ke tabungan', 'Moved to savings'),
     amount: amount,
     kind: 'transfer',
     accountId: from.id,
@@ -185,7 +187,7 @@ HistoryEntry transferToSavings(
 HistoryEntry withdrawFromSavings(
   AppData data, {
   required double amount,
-  String note = 'Ambil dari tabungan',
+  String? note,
   String? toAccountId,
   String? fromSavingsAccountId,
 }) {
@@ -195,7 +197,7 @@ HistoryEntry withdrawFromSavings(
   final e = HistoryEntry(
     date: todayStr(),
     type: 'income',
-    note: note,
+    note: note ?? tr('Ambil dari tabungan', 'Taken from savings'),
     amount: amount,
     kind: 'transfer',
     accountId: to.id,
@@ -218,7 +220,7 @@ void setBalanceManual(AppData data, double newBalance, {String? mode, String? ac
   historyOf(data, m).add(HistoryEntry(
     date: todayStr(),
     type: selisih >= 0 ? 'income' : 'expense',
-    note: 'Set saldo manual',
+    note: tr('Set saldo manual', 'Manual balance set'),
     amount: selisih.abs(),
     kind: 'adjust',
     accountId: resolvedAcc,
@@ -239,20 +241,17 @@ DeleteResult deleteEntry(AppData data, String entryId, [String? mode]) {
   final m = mode ?? data.mode;
   final hist = historyOf(data, m);
   final idx = hist.indexWhere((h) => h.id == entryId);
-  if (idx == -1) return const DeleteResult(false, 'Transaksi tidak ditemukan.');
+  if (idx == -1) return DeleteResult(false, tr('Transaksi tidak ditemukan.', 'Transaction not found.'));
 
   final e = hist[idx];
 
   if (e.locked) {
-    return const DeleteResult(false,
-        'Baris ini entri pembukuan otomatis dan tidak bisa dihapus sendiri. '
-        'Hapus entri gaji induknya kalau memang mau dibatalkan.');
+    return DeleteResult(false,
+        tr('Baris ini entri pembukuan otomatis dan tidak bisa dihapus sendiri. Hapus entri gaji induknya kalau memang mau dibatalkan.', 'This is an automatic bookkeeping entry and can\'t be deleted on its own. Delete its parent salary entry if you want to undo it.'));
   }
   if (e.kind == 'adjust') {
-    return const DeleteResult(false,
-        'Set saldo manual tidak bisa dihapus, karena saldo sesudahnya sudah '
-        'dipakai transaksi lain. Kalau angkanya salah, set saldo manual lagi '
-        'dengan angka yang benar.');
+    return DeleteResult(false,
+        tr('Set saldo manual tidak bisa dihapus, karena saldo sesudahnya sudah dipakai transaksi lain. Kalau angkanya salah, set saldo manual lagi dengan angka yang benar.', 'This manual balance set can\'t be deleted because later transactions depend on it. If the number is wrong, set the balance again with the right number.'));
   }
 
   // 1. balik efeknya ke saldo
@@ -276,13 +275,17 @@ DeleteResult deleteEntry(AppData data, String entryId, [String? mode]) {
   }
 
   // 2. lepas centang checklist kalau entri ini berasal dari pos
+  AllocItem? multiPos; // pos progres: status selesai dihitung ulang setelah hapus
   if (e.itemId != null) {
-    final log = data.dailyLog[e.date];
-    if (log != null) log[e.itemId!] = false;
-
     final items = m == 'unemployed'
         ? data.unemployed.dailyAllocations
         : data.employed.operationals;
+    for (final it in items) {
+      if (it.id == e.itemId && it.multiEntry) multiPos = it;
+    }
+    final log = data.dailyLog[e.date];
+    if (log != null && multiPos == null) log[e.itemId!] = false;
+
     for (final it in items) {
       if (it.id == e.itemId &&
           it.variableAmount &&
@@ -295,6 +298,7 @@ DeleteResult deleteEntry(AppData data, String entryId, [String? mode]) {
   }
 
   hist.removeAt(idx);
+  if (multiPos != null) _syncMultiDone(data, multiPos, m, e.date);
 
   // 3. kalau yang dihapus adalah gaji, ikut hapus potongan tabungannya
   //    dan mundurkan tanggal gajian ke entri gaji sebelumnya
@@ -303,7 +307,8 @@ DeleteResult deleteEntry(AppData data, String entryId, [String? mode]) {
         h.kind == 'transfer' &&
         h.type == 'expense' &&
         h.date == e.date &&
-        h.note.toLowerCase().startsWith('potongan tabungan'));
+        (h.note.toLowerCase().startsWith('potongan tabungan') ||
+            h.note.toLowerCase().startsWith('savings deduction')));
     if (pair != -1) {
       final p = hist[pair];
       final accAcc = data.employed.accountById(p.accountId);
@@ -332,7 +337,11 @@ bool opActiveTodayUnemployed(AppData data, AllocItem op) {
   if (op.freq == 'daily') {
     if (op.days == null || op.days!.isEmpty) return true;
     return op.days!.contains(todayWd);
+  } else if (op.freq == 'interval') {
+    if (op.multiEntry) return !progressComplete(data, op, 'unemployed');
+    return _doneInWindow(data, op, 'unemployed') < op.freqCount;
   } else if (op.freq == 'period') {
+    if (op.multiEntry) return !progressComplete(data, op, 'unemployed');
     final limit = op.freqCount;
     final firstDay = DateTime(today.year, today.month, 1);
     final lastDay = DateTime(today.year, today.month + 1, 0);
@@ -363,7 +372,11 @@ bool opActiveToday(AppData data, AllocItem op) {
   if (op.freq == 'daily') {
     if (op.days == null || op.days!.isEmpty) return true;
     return op.days!.contains(todayWd);
+  } else if (op.freq == 'interval') {
+    if (op.multiEntry) return !progressComplete(data, op, 'employed');
+    return _doneInWindow(data, op, 'employed') < op.freqCount;
   } else if (op.freq == 'period') {
+    if (op.multiEntry) return !progressComplete(data, op, 'employed');
     final d = data.employed;
     final last = d.lastSalaryDate;
     if (last == null) return true;
@@ -404,33 +417,58 @@ SalaryDays calcSalaryDays(EmployedData d) {
 /// Estimasi total kebutuhan operasional per SATU PERIODE PENUH, dipakai untuk peringatan "operasional melebihi gaji".
 double estimasiActiveOverPeriod(DateTime start, int period, List<AllocItem> ops) {
   double total = 0;
-  final startWd = pythonWeekday(start);
   for (final op in ops) {
-    int activeDays;
-    if (op.freq == 'period') {
-      activeDays = op.freqCount;
-    } else if (op.freq == 'biweekly') {
-      activeDays = 0;
-      for (int offset = 0; offset < period; offset++) {
-        if (op.biweeklyDays.contains((startWd + offset) % 7) &&
-            (offset ~/ 7) % op.biweeklyWeeks == 0) {
-          activeDays++;
-        }
-      }
-    } else {
-      final days = op.days;
-      if (days == null || days.isEmpty) {
-        activeDays = period;
-      } else {
-        activeDays = 0;
-        for (int offset = 0; offset < period; offset++) {
-          if (days.contains((startWd + offset) % 7)) activeDays++;
-        }
-      }
-    }
-    total += op.amount * activeDays;
+    total += op.amount * activeCountOverPeriod(start, period, op);
   }
   return total;
+}
+
+/// Berapa kali satu pos jatuh dalam [period] hari mulai [start].
+int activeCountOverPeriod(DateTime start, int period, AllocItem op) {
+  final startWd = pythonWeekday(start);
+  if (op.freq == 'period') return op.freqCount;
+  if (op.freq == 'interval') {
+    return (period / math.max(1, op.intervalDays)).ceil() * op.freqCount;
+  }
+  if (op.freq == 'biweekly') {
+    final weeks = math.max(1, op.biweeklyWeeks);
+    var n = 0;
+    for (int offset = 0; offset < period; offset++) {
+      if (op.biweeklyDays.contains((startWd + offset) % 7) && (offset ~/ 7) % weeks == 0) n++;
+    }
+    return n;
+  }
+  final days = op.days;
+  if (days == null || days.isEmpty) return period;
+  var n = 0;
+  for (int offset = 0; offset < period; offset++) {
+    if (days.contains((startWd + offset) % 7)) n++;
+  }
+  return n;
+}
+
+/// Rentang yang dipakai untuk menghitung "total alokasi" sebuah pos.
+/// Mode Bekerja: satu periode gaji. Mode Pengangguran: 30 hari.
+class AllocPeriod {
+  final DateTime start;
+  final int days;
+
+  /// mis. "/ periode" atau "/ 30 hari"
+  final String suffix;
+  const AllocPeriod(this.start, this.days, this.suffix);
+
+  int countOf(AllocItem op) => activeCountOverPeriod(start, days, op);
+  double totalOf(AllocItem op) => op.amount * countOf(op);
+}
+
+AllocPeriod allocPeriodOf(AppData data, String mode) {
+  if (mode == 'employed') {
+    final d = data.employed;
+    final days = d.salaryPeriodDays > 0 ? d.salaryPeriodDays : 30;
+    final start = d.lastSalaryDate != null ? parseIso(d.lastSalaryDate!) : DateTime.now();
+    return AllocPeriod(start, days, tr('/ periode', '/ period'));
+  }
+  return AllocPeriod(DateTime.now(), 30, tr('/ 30 hari', '/ 30 days'));
 }
 
 /// Peringatan: total operasional per periode > gaji yang bisa dipakai.
@@ -443,10 +481,7 @@ String? warnIfOperasionalOverlimit(AppData data) {
   final totalOps = estimasiActiveOverPeriod(start, d.salaryPeriodDays, d.operationals);
   if (totalOps > spendable) {
     final selisih = totalOps - spendable;
-    return 'Total operasional per periode:\n${fmt(totalOps)}\n\n'
-        'Gaji yang bisa dipakai (setelah tabungan):\n${fmt(spendable)}\n\n'
-        'Kelebihan: ${fmt(selisih)}\n\n'
-        'Pertimbangkan kurangi jatah beberapa pos.';
+    return tr('Total operasional per periode:\n${fmt(totalOps)}\n\nGaji yang bisa dipakai (setelah tabungan):\n${fmt(spendable)}\n\nKelebihan: ${fmt(selisih)}\n\nPertimbangkan kurangi jatah beberapa pos.', 'Total spending items per period:\n${fmt(totalOps)}\n\nSpendable salary (after savings):\n${fmt(spendable)}\n\nOver by: ${fmt(selisih)}\n\nConsider lowering some item budgets.');
   }
   return null;
 }
@@ -474,7 +509,25 @@ double _estimasiSisaPeriode(
         final dt = start.add(Duration(days: offset));
         if (data.dailyLog[isoDate(dt)]?[op.id] == true) count++;
       }
-      if (count < op.freqCount) total += op.amount;
+      if (op.multiEntry) {
+        total += math.max(
+            0.0, op.amount * op.freqCount - spentForItem(data, op, 'employed'));
+      } else if (count < op.freqCount) {
+        total += op.amount * (op.freqCount - count);
+      }
+    } else if (op.freq == 'interval') {
+      final n = math.max(1, op.intervalDays);
+      final ws = parseIso(progressWindowStart(data, op, 'employed'));
+      final intoWindow = math.max(0, todayD.difference(ws).inDays);
+      final daysToEnd = math.max(1, n - intoWindow);
+      final need = op.multiEntry
+          ? math.max(0.0,
+              op.amount * op.freqCount - spentForItem(data, op, 'employed'))
+          : op.amount *
+              math.max(0, op.freqCount - _doneInWindow(data, op, 'employed'));
+      final after = daysLeft - daysToEnd;
+      final extra = after > 0 ? (after / n).ceil() : 0;
+      total += need + extra * op.amount * op.freqCount;
     } else if (op.freq == 'biweekly') {
       final anchor = op.biweeklyAnchor != null ? parseIso(op.biweeklyAnchor!) : todayD;
       for (int offset = sudahHariIni ? 1 : 0; offset < daysLeft; offset++) {
@@ -571,12 +624,9 @@ List<AllocItem> visibleOperationalsToday(AppData data) {
   if (d.totalBalance <= 0 || d.salary <= 0) return [];
 
   final activeOps = d.operationals.where((op) => opActiveToday(data, op)).toList();
-  final start = d.lastSalaryDate != null ? parseIso(d.lastSalaryDate!) : DateTime.now();
-  final todayD = DateTime.now();
-  final daysLeft = _daysLeftInPeriod(d, start, todayD);
 
-  final estAll = estimasiActiveOverPeriod(start, daysLeft, activeOps);
-  if (d.totalBalance < estAll) {
+  // pakai hitungan yang sama dengan kartu Rekap Kebutuhan
+  if (!hitungRekapKebutuhan(data).cukupSemua) {
     return activeOps.where((op) => op.priority).toList();
   }
   return activeOps;
@@ -584,7 +634,7 @@ List<AllocItem> visibleOperationalsToday(AppData data) {
 
 /// Hasil cek saldo operasional (dipakai untuk munculkan dialog di UI)
 class SaldoCheckResult {
-  final String type; // 'none' | 'limited' | 'talangan' | 'critical'
+  final String type; // 'none' | 'limited' | 'talangan' | 'shortage' | 'critical'
   final String? message;
   SaldoCheckResult(this.type, this.message);
 }
@@ -622,35 +672,85 @@ SaldoCheckResult checkSaldoOperasional(AppData data) {
     if (nonPriorityOps.isNotEmpty) {
       return SaldoCheckResult(
         'limited',
-        'Saldo tidak cukup untuk semua operasional.\n\n'
-        'Estimasi kebutuhan sampai akhir periode: ${fmt(estAll)}\n'
-        'Saldo saat ini: ${fmt(saldo)}\n\n'
-        'Pos non-prioritas disembunyikan otomatis.',
+        tr('Saldo tidak cukup untuk semua operasional.\n\nEstimasi kebutuhan sampai akhir periode: ${fmt(estAll)}\nSaldo saat ini: ${fmt(saldo)}\n\nPos non-prioritas disembunyikan otomatis.', 'Balance is not enough for all items.\n\nEstimated needs until end of period: ${fmt(estAll)}\nCurrent balance: ${fmt(saldo)}\n\nNon-priority items are hidden automatically.'),
       );
     }
     return SaldoCheckResult('none', null);
   }
 
+  final kekurangan = estPriority - saldo;
+  final ambil = talanganAmount(kekurangan, savings, d.talanganStep);
+  final stepInfo = d.talanganStep > 0
+      ? tr('dibulatkan ke kelipatan ${fmt(d.talanganStep)}, seperti tarik tunai',
+          'rounded up to a multiple of ${fmt(d.talanganStep)}, like an ATM withdrawal')
+      : tr('persis sebesar kekurangan', 'exactly the shortfall');
+
   if (saldo + savings >= estPriority) {
-    final kekurangan = estPriority - saldo;
-    withdrawFromSavings(data, amount: kekurangan, note: 'Talangan dari tabungan');
+    if (!d.autoTalangan) {
+      // Talangan otomatis dimatikan: cukup beri tahu & sarankan nominal.
+      return SaldoCheckResult(
+        'shortage',
+        tr(
+          'Saldo utama tidak cukup untuk pos prioritas.\n\n'
+              'Kekurangan: ${fmt(kekurangan)}\n'
+              'Tabungan saat ini: ${fmt(savings)}\n\n'
+              'Saran ambil dari tabungan: ${fmt(ambil)} ($stepInfo).\n'
+              'Talangan otomatis sedang mati, jadi tidak ada uang yang dipindah.',
+          'Your main balance is not enough for priority items.\n\n'
+              'Shortfall: ${fmt(kekurangan)}\n'
+              'Savings now: ${fmt(savings)}\n\n'
+              'Suggested withdrawal from savings: ${fmt(ambil)} ($stepInfo).\n'
+              'Auto cover is off, so no money was moved.',
+        ),
+      );
+    }
+    withdrawFromSavings(data, amount: ambil, note: tr('Talangan dari tabungan', 'Covered from savings'));
     return SaldoCheckResult(
       'talangan',
-      'Saldo utama tidak cukup untuk operasional prioritas.\n\n'
-      'Kekurangan: ${fmt(kekurangan)}\n'
-      'Tabungan saat ini: ${fmt(savings)}\n\n'
-      'Tabungan akan menutup kekurangan operasional prioritas.',
+      tr(
+        'Saldo utama tidak cukup untuk pos prioritas.\n\n'
+            'Kekurangan: ${fmt(kekurangan)}\n'
+            'Diambil dari tabungan: ${fmt(ambil)} ($stepInfo)\n'
+            'Sisa tabungan: ${fmt(savings - ambil)}\n\n'
+            'Bisa dimatikan di Pengaturan → Talangan dari tabungan.',
+        'Your main balance is not enough for priority items.\n\n'
+            'Shortfall: ${fmt(kekurangan)}\n'
+            'Taken from savings: ${fmt(ambil)} ($stepInfo)\n'
+            'Savings left: ${fmt(savings - ambil)}\n\n'
+            'You can turn this off in Settings → Cover from savings.',
+      ),
     );
   }
 
   return SaldoCheckResult(
     'critical',
-    'Saldo dan tabungan tidak mencukupi operasional prioritas!\n\n'
-    'Estimasi kebutuhan prioritas: ${fmt(estPriority)}\n'
-    'Saldo: ${fmt(saldo)}\n'
-    'Tabungan: ${fmt(savings)}\n\n'
-    'Segera cari pemasukan tambahan.',
+    tr(
+      'Saldo dan tabungan tidak mencukupi pos prioritas!\n\n'
+          'Estimasi kebutuhan prioritas: ${fmt(estPriority)}\n'
+          'Saldo: ${fmt(saldo)}\n'
+          'Tabungan: ${fmt(savings)}\n\n'
+          'Segera cari pemasukan tambahan.',
+      'Balance and savings are not enough for priority items!\n\n'
+          'Estimated priority needs: ${fmt(estPriority)}\n'
+          'Balance: ${fmt(saldo)}\n'
+          'Savings: ${fmt(savings)}\n\n'
+          'Look for extra income soon.',
+    ),
   );
+}
+
+/// Nominal talangan yang realistis: kekurangan dibulatkan KE ATAS ke kelipatan
+/// [step] (mis. 50.000 atau 100.000, seperti tarik tunai di ATM), tapi tidak
+/// lebih dari isi tabungan. [step] 0 = persis sebesar kekurangan.
+double talanganAmount(double kekurangan, double savings, double step) {
+  if (kekurangan <= 0) return 0;
+  if (step <= 0) return math.min(kekurangan, savings);
+  final up = (kekurangan / step).ceil() * step;
+  if (up <= savings) return up;
+  // Tabungan tidak cukup untuk kelipatan berikutnya: ambil kelipatan
+  // terbesar yang muat, atau seluruh tabungan kalau itu pun kurang.
+  final down = (savings / step).floor() * step;
+  return down >= kekurangan ? down : savings;
 }
 
 /// Hasil toggleItem: gabungan cek saldo (mode employed) + reminder harga
@@ -687,7 +787,7 @@ ToggleResult? toggleItem(AppData data, String itemId, bool checked, String mode,
 
     addExpense(data,
         amount: amt, note: it.label, itemId: it.id, date: today, mode: mode, accountId: accountId);
-    if (it.freq == 'biweekly' && it.biweeklyAnchor == null) {
+    if ((it.freq == 'biweekly' || it.freq == 'interval') && it.biweeklyAnchor == null) {
       it.biweeklyAnchor = today;
     }
 
@@ -699,9 +799,7 @@ ToggleResult? toggleItem(AppData data, String itemId, bool checked, String mode,
         final aboveCount = it.recentAmounts.where((a) => a > it.amount).length;
         if (aboveCount >= 2) {
           final avg = it.recentAmounts.reduce((a, b) => a + b) / it.recentAmounts.length;
-          reminder = 'Pos "${it.label}" 3 kali terakhir sering di atas jatah (${fmt(it.amount)}).\n'
-              'Rata-rata real terakhir: ${fmt(avg)}.\n\n'
-              'Pertimbangkan update jatah default-nya di tab Alokasi.';
+          reminder = tr('Pos "${it.label}" 3 kali terakhir sering di atas jatah (${fmt(it.amount)}).\nRata-rata real terakhir: ${fmt(avg)}.\n\nPertimbangkan update jatah default-nya di tab Alokasi.', '"${it.label}" went over its budget (${fmt(it.amount)}) in the last 3 entries.\nRecent actual average: ${fmt(avg)}.\n\nConsider updating its default budget in the Budget tab.');
         }
       }
     }
@@ -721,6 +819,131 @@ ToggleResult? toggleItem(AppData data, String itemId, bool checked, String mode,
     }
   }
   return null;
+}
+
+/// Total pengeluaran satu pos pada tanggal tertentu.
+double spentOnDate(List<HistoryEntry> hist, String itemId, String date) => hist
+    .where((h) => h.itemId == itemId && h.date == date && h.type == 'expense')
+    .fold<double>(0, (s, h) => s + h.amount);
+
+/// Awal "putaran" yang dihitung untuk pos progres, sesuai frekuensinya:
+/// - tiap hari  -> hari ini saja (reset tiap hari)
+/// - per periode -> sejak tanggal gajian terakhir (mode Bekerja) atau awal
+///   bulan (mode Pengangguran), jadi progres tidak reset di hari berikutnya
+/// - selang minggu / setiap N hari -> sejak awal putaran terakhir (kelipatan
+///   N dari isian pertama); putaran baru selalu mulai dari 0
+String progressWindowStart(AppData data, AllocItem it, String mode) {
+  final today = DateTime.now();
+  if (it.freq == 'period') {
+    if (mode == 'employed') {
+      final last = data.employed.lastSalaryDate;
+      if (last != null) return last;
+    }
+    return isoDate(DateTime(today.year, today.month, 1));
+  }
+  if ((it.freq == 'biweekly' || it.freq == 'interval') && it.biweeklyAnchor != null) {
+    final anchor = parseIso(it.biweeklyAnchor!);
+    final span = it.freq == 'interval' ? it.intervalDays : it.biweeklyWeeks * 7;
+    final diff = today.difference(anchor).inDays;
+    if (span > 0 && diff >= 0) {
+      return isoDate(anchor.add(Duration(days: (diff ~/ span) * span)));
+    }
+  }
+  return todayStr();
+}
+
+/// Total terisi pos progres pada putaran berjalan (lihat [progressWindowStart]).
+double spentForItem(AppData data, AllocItem it, String mode) {
+  final start = progressWindowStart(data, it, mode);
+  final end = todayStr();
+  return historyOf(data, mode)
+      .where((h) =>
+          h.itemId == it.id &&
+          h.type == 'expense' &&
+          h.date.compareTo(start) >= 0 &&
+          h.date.compareTo(end) <= 0)
+      .fold<double>(0, (s, h) => s + h.amount);
+}
+
+/// Berapa kali jatah sudah terpenuhi penuh di putaran berjalan.
+int progressRounds(AppData data, AllocItem it, String mode) {
+  if (it.amount <= 0) return 0;
+  return (spentForItem(data, it, mode) / it.amount + 1e-9).floor();
+}
+
+/// Terisi di "putaran ke-n" yang sedang berjalan (0..jatah). Kalau jatah
+/// terpenuhi dan masih ada sisa kali, hitungan mulai lagi dari 0.
+double progressInCurrentRound(AppData data, AllocItem it, String mode) {
+  final rounds = progressRounds(data, it, mode);
+  if (rounds >= it.freqCount) return it.amount;
+  return spentForItem(data, it, mode) - rounds * it.amount;
+}
+
+/// Semua kali (freqCount) di putaran ini sudah terpenuhi.
+bool progressComplete(AppData data, AllocItem it, String mode) =>
+    progressRounds(data, it, mode) >= it.freqCount;
+
+/// Berapa kali pos biasa dicentang di putaran berjalan.
+int _doneInWindow(AppData data, AllocItem it, String mode) {
+  final start = progressWindowStart(data, it, mode);
+  final end = todayStr();
+  var c = 0;
+  data.dailyLog.forEach((date, log) {
+    if (date.compareTo(start) >= 0 && date.compareTo(end) <= 0 && log[it.id] == true) c++;
+  });
+  return c;
+}
+
+/// Sisa jatah pos hari ini (pos biasa: penuh kalau belum dicentang).
+double remainingToday(AppData data, AllocItem it, String mode) {
+  if (it.multiEntry) {
+    if (progressComplete(data, it, mode)) return 0.0;
+    return math.max(0.0, it.amount - progressInCurrentRound(data, it, mode));
+  }
+  return data.dailyLog[todayStr()]?[it.id] == true ? 0.0 : it.amount;
+}
+
+/// Pos progres dianggap selesai (dailyLog = true) kalau total >= jatah.
+void _syncMultiDone(AppData data, AllocItem it, String mode, String date) {
+  final done = progressComplete(data, it, mode);
+  if (it.freq != 'daily') {
+    final start = progressWindowStart(data, it, mode);
+    if (date.compareTo(start) < 0) return; // entri dari putaran lama, abaikan
+    // satu putaran = satu tanda selesai; bersihkan dulu supaya tidak dobel
+    for (final e in data.dailyLog.entries) {
+      if (e.key.compareTo(start) >= 0 && e.value.containsKey(it.id)) {
+        e.value[it.id] = false;
+      }
+    }
+  }
+  data.dailyLog.putIfAbsent(date, () => {})[it.id] = done;
+}
+
+/// Catat satu isian pos progres (jumlah + keterangan beli apa).
+ToggleResult? addProgressEntry(AppData data, String itemId, String mode,
+    {required double amount, String note = '', String? accountId}) {
+  final items = mode == 'unemployed'
+      ? data.unemployed.dailyAllocations
+      : data.employed.operationals;
+  AllocItem? it;
+  for (final i in items) {
+    if (i.id == itemId) it = i;
+  }
+  if (it == null) return null;
+  final today = todayStr();
+  addExpense(data,
+      amount: amount,
+      note: note.isEmpty ? it.label : '${it.label}: $note',
+      itemId: it.id,
+      date: today,
+      mode: mode,
+      accountId: accountId);
+  if ((it.freq == 'biweekly' || it.freq == 'interval') && it.biweeklyAnchor == null) {
+    it.biweeklyAnchor = today;
+  }
+  _syncMultiDone(data, it, mode, today);
+  return ToggleResult(
+      saldoCheck: mode == 'employed' ? checkSaldoOperasional(data) : null);
 }
 
 /// Cari baris riwayat milik satu pos pada tanggal tertentu.
@@ -754,7 +977,14 @@ void resetToday(AppData data) {
   final hist = mode == 'unemployed' ? data.unemployed.history : data.employed.history;
 
   for (final item in items) {
-    if (log[item.id] == true) {
+    if (item.multiEntry) {
+      // pos progres: hapus semua isian hari ini
+      for (var e = _findEntryForItem(hist, item, today);
+          e != null;
+          e = _findEntryForItem(hist, item, today)) {
+        if (!deleteEntry(data, e.id, mode).ok) break;
+      }
+    } else if (log[item.id] == true) {
       final entry = _findEntryForItem(hist, item, today);
       if (entry != null) deleteEntry(data, entry.id, mode);
     }
@@ -846,13 +1076,9 @@ List<DayGroup> groupByDay(List<HistoryEntry> entries) {
   }).toList();
 }
 
-const _bulanPendek = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
-];
-
 String fmtTanggalPendek(String iso) {
   final d = parseIso(iso);
-  return '${d.day} ${_bulanPendek[d.month - 1]}';
+  return '${d.day} ${L.monthShort[d.month - 1]}';
 }
 
 class SalaryPeriod {
@@ -879,7 +1105,7 @@ List<SalaryPeriod> salaryPeriods(EmployedData d) {
         ? isoDate(parseIso(salaryDates[i + 1]).subtract(const Duration(days: 1)))
         : null;
     final label = end == null
-        ? '${fmtTanggalPendek(start)} — sekarang'
+        ? tr('${fmtTanggalPendek(start)} — sekarang', '${fmtTanggalPendek(start)} — now')
         : '${fmtTanggalPendek(start)} – ${fmtTanggalPendek(end)}';
     periods.add(SalaryPeriod(label: label, startDate: start, endDate: end));
   }
@@ -892,4 +1118,180 @@ List<HistoryEntry> entriesInPeriod(List<HistoryEntry> all, SalaryPeriod p) {
     if (p.endDate != null && e.date.compareTo(p.endDate!) > 0) return false;
     return true;
   }).toList();
+}
+
+/// ─────────────────────────────────────────────────────────────
+/// POS OTOMATIS, TRANSAKSI SERING, RAPIKAN RIWAYAT
+/// ─────────────────────────────────────────────────────────────
+
+/// Catatan yang dibandingkan: huruf kecil, tanpa awalan "Pos: ", spasi rapi.
+String normNote(String s) {
+  var t = s.toLowerCase().trim();
+  final i = t.indexOf(':');
+  if (i > 0 && i < 30) t = t.substring(i + 1).trim(); // "jajan: dimsum" -> "dimsum"
+  return t.replaceAll(RegExp(r'\s+'), ' ');
+}
+
+List<AllocItem> itemsOf(AppData data, String mode) =>
+    mode == 'unemployed' ? data.unemployed.dailyAllocations : data.employed.operationals;
+
+/// Tebak pos dari catatan. Urutan:
+/// 1. catatan sama persis yang dulu pernah kamu masukkan ke sebuah pos (belajar dari riwayat)
+/// 2. catatan menyebut nama pos ("Bensin", "Jajan Hino" -> Jajan)
+/// null = tidak ada tebakan (Tanpa pos).
+String? guessItemId(AppData data, String note, String mode) {
+  final items = itemsOf(data, mode);
+  if (items.isEmpty) return null;
+  final raw = note.toLowerCase().trim();
+  if (raw.isEmpty) return null;
+  final ids = {for (final it in items) it.id};
+
+  // 1) awalan "Label:" yang dibuat app untuk pos progres
+  for (final it in items) {
+    if (raw.startsWith('${it.label.toLowerCase()}:')) return it.id;
+  }
+  // 2) belajar dari riwayat: catatan yang sama, pos yang masih ada
+  final n = normNote(note);
+  final hist = historyOf(data, mode);
+  for (var i = hist.length - 1; i >= 0; i--) {
+    final h = hist[i];
+    if (h.type != 'expense' || h.kind != 'normal' || h.itemId == null) continue;
+    if (!ids.contains(h.itemId)) continue;
+    if (normNote(h.note) == n) return h.itemId;
+  }
+  // 3) catatan menyebut nama pos (utuh sebagai kata); nama terpanjang menang
+  String? best;
+  var bestLen = 0;
+  for (final it in items) {
+    final l = it.label.toLowerCase().trim();
+    if (l.isEmpty) continue;
+    final re = RegExp('(^|[^a-z0-9])${RegExp.escape(l)}(\$|[^a-z0-9])');
+    if (re.hasMatch(raw) && l.length > bestLen) {
+      best = it.id;
+      bestLen = l.length;
+    }
+  }
+  return best;
+}
+
+/// Catat pengeluaran manual, opsional langsung masuk ke sebuah pos.
+/// Pos progres (bisa diisi berkali-kali) diperlakukan seperti "+ Catat";
+/// pos biasa ikut tercentang hari ini. Jatah yang sudah habis tetap menerima
+/// pengeluaran supaya terlihat melebihi jatah, bukan hilang dari alokasi.
+ToggleResult? addManualExpense(
+  AppData data, {
+  required double amount,
+  required String note,
+  String? itemId,
+  String? accountId,
+  String? date,
+}) {
+  final mode = data.mode;
+  AllocItem? it;
+  if (itemId != null) {
+    for (final i in itemsOf(data, mode)) {
+      if (i.id == itemId) it = i;
+    }
+  }
+  // tanggal transaksi (notifikasi bisa dikonfirmasi belakangan); default hari ini
+  final today = date ?? todayStr();
+  if (it == null) {
+    addExpense(data, amount: amount, note: note, date: today, accountId: accountId);
+  } else {
+    final lbl = it.label;
+    final clean = note.trim();
+    final finalNote = clean.isEmpty || clean.toLowerCase() == lbl.toLowerCase() ||
+            clean.toLowerCase().startsWith('${lbl.toLowerCase()}:')
+        ? (clean.isEmpty ? lbl : clean)
+        : '$lbl: $clean';
+    addExpense(data, amount: amount, note: finalNote, itemId: it.id, date: today, mode: mode, accountId: accountId);
+    if ((it.freq == 'biweekly' || it.freq == 'interval') && it.biweeklyAnchor == null) {
+      it.biweeklyAnchor = today;
+    }
+    if (it.multiEntry) {
+      _syncMultiDone(data, it, mode, today);
+    } else {
+      data.dailyLog.putIfAbsent(today, () => {})[it.id] = true;
+    }
+  }
+  return ToggleResult(saldoCheck: mode == 'employed' ? checkSaldoOperasional(data) : null);
+}
+
+/// Satu tombol cepat: catatan yang sering dipakai + nominal terakhirnya.
+class QuickPick {
+  final String note;
+  final double amount;
+  final String? itemId;
+  final String? accountId;
+  final int count;
+  const QuickPick(this.note, this.amount, this.itemId, this.accountId, this.count);
+}
+
+/// Catatan pengeluaran yang dipakai minimal [minCount] kali dalam [days] hari
+/// terakhir, paling sering dulu. Yang jarang (setahun sekali dsb) tidak masuk.
+List<QuickPick> frequentExpenses(AppData data, String mode, {int days = 60, int minCount = 3, int max = 8}) {
+  final from = isoDate(DateTime.now().subtract(Duration(days: days)));
+  final generic = {'pengeluaran', 'expense', ''};
+  final count = <String, int>{};
+  final last = <String, HistoryEntry>{};
+  final display = <String, String>{};
+  for (final h in historyOf(data, mode)) {
+    if (h.type != 'expense' || h.kind != 'normal' || h.date.compareTo(from) < 0) continue;
+    final n = normNote(h.note);
+    if (generic.contains(n)) continue;
+    count[n] = (count[n] ?? 0) + 1;
+    final prev = last[n];
+    if (prev == null || h.date.compareTo(prev.date) >= 0) {
+      last[n] = h;
+      // tampilkan tanpa awalan "Pos: "
+      final raw = h.note.trim();
+      final i = raw.indexOf(':');
+      display[n] = (i > 0 && i < 30) ? raw.substring(i + 1).trim() : raw;
+    }
+  }
+  final keys = count.keys.where((k) => count[k]! >= minCount).toList()
+    ..sort((a, b) => count[b]!.compareTo(count[a]!));
+  final ids = {for (final it in itemsOf(data, mode)) it.id};
+  return [
+    for (final k in keys.take(max))
+      QuickPick(
+        display[k]!,
+        last[k]!.amount,
+        (last[k]!.itemId != null && ids.contains(last[k]!.itemId))
+            ? last[k]!.itemId
+            : guessItemId(data, display[k]!, mode),
+        last[k]!.accountId,
+        count[k]!,
+      ),
+  ];
+}
+
+/// Usulan "rapikan riwayat": pengeluaran lama tanpa pos (atau posnya sudah
+/// dihapus) yang catatannya jelas milik sebuah pos.
+List<MapEntry<HistoryEntry, AllocItem>> suggestRelinks(AppData data, String mode) {
+  final items = itemsOf(data, mode);
+  final byId = {for (final it in items) it.id: it};
+  final out = <MapEntry<HistoryEntry, AllocItem>>[];
+  for (final h in historyOf(data, mode)) {
+    if (h.type != 'expense' || h.kind != 'normal' || h.locked) continue;
+    if (h.itemId != null && byId.containsKey(h.itemId)) continue;
+    final g = guessItemId(data, h.note, mode);
+    if (g != null && byId[g] != null) out.add(MapEntry(h, byId[g]!));
+  }
+  out.sort((a, b) => b.key.date.compareTo(a.key.date));
+  return out;
+}
+
+/// Terapkan usulan yang dipilih: tautkan transaksi ke posnya.
+/// Saldo tidak berubah (uangnya memang sudah keluar); hanya pengelompokannya.
+int applyRelinks(AppData data, String mode, List<MapEntry<HistoryEntry, AllocItem>> picks) {
+  final today = todayStr();
+  for (final p in picks) {
+    p.key.itemId = p.value.id;
+  }
+  // pos progres: perbarui tanda selesai putaran berjalan
+  for (final it in {for (final p in picks) p.value}) {
+    if (it.multiEntry) _syncMultiDone(data, it, mode, today);
+  }
+  return picks.length;
 }

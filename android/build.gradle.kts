@@ -1,6 +1,8 @@
 allprojects {
     repositories {
         google()
+        // Mirror Maven Central di Asia (lebih cepat dari Indonesia)
+        maven("https://maven.aliyun.com/repository/central")
         mavenCentral()
     }
 }
